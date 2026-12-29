@@ -28,7 +28,7 @@ export function compact(report: Awaited<ReturnType<typeof audit>>) {
     : report.rcode === "NXDOMAIN"
       ? `No: ${q} failed with NXDOMAIN (there is no such name). ${report.domain} does not exist in the DNS, so no real mail can come from it.`
       : `No: ${q} failed with ${report.rcode}.`;
-  const spfText = spf ? `SPF is ${spf.error ? "invalid" : "valid"} (${spf.all ?? "no all"}, ${spf.dns_lookups} DNS lookups)` : "there is no SPF record";
+  const spfText = spf ? `SPF is ${spf.error ? "invalid" : "valid"} (${spf.all ?? "no all"}, ${spf.dns_lookups} of 10 DNS lookups)` : "there is no SPF record";
   const dmarcText = dmarc.policy ? `DMARC policy is p=${dmarc.policy}` : "there is no DMARC record";
   return {
     domain: report.domain,
