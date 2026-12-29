@@ -16,6 +16,31 @@ export const ABOUT = {
   source_code: "https://github.com/Alike001/latch-mail-auth",
 };
 
+/** The answer a buyer reads: the lookup result, the mail-auth verdict and one sentence. ?detail=full has everything. */
+export function compact(report: Awaited<ReturnType<typeof audit>>) {
+  const { spf, dmarc } = report;
+  const lookup = report.lookup_ok
+    ? `The ${report.record_type} lookup for ${report.queried.name} succeeded (NOERROR, ${report.records.length} record${report.records.length === 1 ? "" : "s"}).`
+    : `The ${report.record_type} lookup for ${report.queried.name} failed: ${report.rcode}${report.rcode === "NXDOMAIN" ? " (the name does not exist)" : ""}.`;
+  const spfText = spf ? `SPF ${spf.error ? "invalid" : "valid"} (${spf.all ?? "no all"}, ${spf.dns_lookups} DNS lookups)` : "no SPF";
+  const dmarcText = dmarc.policy ? `DMARC p=${dmarc.policy}` : "no DMARC";
+  return {
+    domain: report.domain,
+    record_type: report.record_type,
+    lookup_ok: report.lookup_ok,
+    rcode: report.rcode,
+    records: report.records.map((r) => r.data),
+    answer: `${lookup} Mail authentication: ${spfText}; ${dmarcText}; spoofing protection ${report.spoofing_protection.replace("_", " ")}.`,
+    spf: spf ? { record: spf.record, valid: !spf.error, all: spf.all, dns_lookups: spf.dns_lookups } : null,
+    dmarc: dmarc.record ? { record: dmarc.record, policy: dmarc.policy, pct: dmarc.pct } : null,
+    dkim: report.dkim,
+    spoofing_protection: report.spoofing_protection,
+    findings: report.findings,
+    source: "the domain's authoritative nameservers, queried directly",
+    checked_at: report.checked_at,
+  };
+}
+
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
   res.setHeader("content-type", "application/json; charset=utf-8");
@@ -41,7 +66,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
   try {
     const report = await audit(domain, type, selector);
     console.log(JSON.stringify({ domain: report.domain, type: report.record_type, rcode: report.rcode, protection: report.spoofing_protection }));
-    send(res, 200, report);
+    send(res, 200, url.searchParams.get("detail") === "full" ? report : compact(report));
   } catch (error) {
     if (error instanceof LookupError) return send(res, error.status, { error: error.code, message: error.message, domain, record_type: type });
     console.error(error);

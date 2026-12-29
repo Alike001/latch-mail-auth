@@ -82,3 +82,17 @@ describe("record_type aliases", () => {
     expect(() => requestedLookup("example.com", "DKIM")).toThrow(LookupError);
   });
 });
+
+describe("compact answer", () => {
+  it("states the lookup result and the mail-auth verdict", async () => {
+    const { compact } = await import("../src/handler.js");
+    const full = {
+      domain: "apple-id-verify.co", record_type: "SPF", queried: { name: "apple-id-verify.co", type: "TXT" }, lookup_ok: false, rcode: "NXDOMAIN",
+      records: [], spf: null, dmarc: { record: null, policy: null, pct: null }, dkim: null, spoofing_protection: "none",
+      findings: ["No SPF record: any server can claim to send for this domain"], checked_at: "2026-12-29T15:05:41Z",
+    } as unknown as Parameters<typeof compact>[0];
+    const short = compact(full);
+    expect(short).toMatchObject({ lookup_ok: false, rcode: "NXDOMAIN", spf: null, dmarc: null });
+    expect(short.answer).toBe("The SPF lookup for apple-id-verify.co failed: NXDOMAIN (the name does not exist). Mail authentication: no SPF; no DMARC; spoofing protection none.");
+  });
+});

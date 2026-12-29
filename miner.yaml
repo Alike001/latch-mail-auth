@@ -63,26 +63,21 @@ input_schema:
 
 output_schema:
   type: object
-  required: [domain, record_type, lookup_ok, rcode, spoofing_protection, checked_at]
+  required: [domain, record_type, lookup_ok, rcode, spoofing_protection, answer, checked_at]
   properties:
     domain: { type: string }
     record_type: { type: string }
-    queried: { type: object }
-    lookup_ok: { type: boolean }
+    lookup_ok: { type: boolean, description: "True when the authoritative answer to the requested lookup is NOERROR" }
     rcode: { type: string }
-    has_record: { type: boolean }
-    records: { type: array }
-    authoritative: { type: boolean }
-    spoofing_protection: { type: string, enum: [enforced, partial, monitoring_only, none] }
+    records: { type: array, items: { type: string } }
+    answer: { type: string, description: "The lookup result and the domain's mail-authentication verdict in plain words" }
     spf: { type: [object, "null"] }
-    dmarc: { type: object }
-    mx: { type: object }
-    mta_sts: { type: [string, "null"] }
-    tls_rpt: { type: [string, "null"] }
+    dmarc: { type: [object, "null"] }
     dkim: { type: [object, "null"] }
-    findings: { type: array }
+    spoofing_protection: { type: string, enum: [enforced, partial, monitoring_only, none] }
+    findings: { type: array, items: { type: string } }
+    source: { type: string }
     checked_at: { type: string }
-    method: { type: string }
 
 intent_mapping:
   EMAIL_SECURITY_GENERAL:
@@ -94,5 +89,8 @@ intent_mapping:
       lookup_ok: { path: lookup_ok }
 
 semantics:
+  signal_mapping:
+    label_field: lookup_ok
+    reason_field: answer
   supported_intents:
     - EMAIL_SECURITY_GENERAL

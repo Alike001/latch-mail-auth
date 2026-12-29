@@ -31,9 +31,12 @@ The answer gives `spoofing_protection` and `findings`:
 ## Try it
 
 ```bash
-curl -s "https://latch-mail-auth.vercel.app/mail?domain=gmail.com&record_type=TXT" | jq '{lookup_ok, spoofing_protection, findings}'
-curl -s "https://latch-mail-auth.vercel.app/mail?domain=github.com&record_type=DMARC" | jq '{spf: .spf.dns_lookups, dmarc: .dmarc.policy}'
+curl -s "https://latch-mail-auth.vercel.app/mail?domain=gmail.com&record_type=TXT" | jq '{lookup_ok, spoofing_protection, answer}'
+curl -s "https://latch-mail-auth.vercel.app/mail?domain=github.com&record_type=DMARC&detail=full" | jq '{spf: .spf.dns_lookups, dmarc: .dmarc.policy}'
 ```
+
+The default answer is short: the intent's fields, the source, and one plain sentence in `answer`. Add `&detail=full` to get every intermediate value as well.
+
 
 Results on 2026-12-29:
 
