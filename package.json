@@ -1,0 +1,20 @@
+{
+  "name": "latch-mail-auth",
+  "version": "1.0.0",
+  "description": "Telegraph Miner: mail authentication audit: SPF, DMARC, DKIM, MX, MTA-STS from authoritative DNS (EMAIL_SECURITY_GENERAL)",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "serve": "tsx scripts/serve.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

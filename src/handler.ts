@@ -1,0 +1,50 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import { audit, LookupError } from "./mail.js";
+
+export const ABOUT = {
+  name: "Latch Mail Authentication Audit",
+  intent: "EMAIL_SECURITY_GENERAL",
+  description:
+    "Does this domain protect its mail against spoofing? Reads SPF, DMARC, MX, MTA-STS, TLS-RPT and (with a selector) " +
+    "DKIM from the zones' own authoritative nameservers, counts SPF DNS lookups through every include against the " +
+    "RFC 7208 limit of 10, and reports the DMARC policy, a spoofing_protection verdict and plain-language findings.",
+  endpoint: "GET /mail?domain=<domain>&record_type=<TXT|MX|SPF|DMARC|DKIM|MTA-STS|TLS-RPT|A|…>&dkim_selector=<optional>",
+  answers: "lookup_ok is true when the authoritative answer to the requested lookup is NOERROR",
+  not_checked: ["message headers or attachments (this audits a domain's DNS, not a message)", "DKIM keys without a selector (selectors are not discoverable)"],
+  examples: ["/mail?domain=gmail.com&record_type=TXT", "/mail?domain=github.com&record_type=DMARC", "/mail?domain=google.com&record_type=DKIM&dkim_selector=20230601"],
+  source_code: "https://github.com/Alike001/latch-mail-auth",
+};
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status;
+  res.setHeader("content-type", "application/json; charset=utf-8");
+  res.setHeader("cache-control", "no-store");
+  res.end(JSON.stringify(body));
+}
+
+export async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "method_not_allowed" });
+  if (url.pathname === "/health") return send(res, 200, { ok: true, node: process.version });
+  const isMail = url.pathname === "/mail" || url.pathname === "/api/mail";
+  const isRoot = url.pathname === "/" || url.pathname === "/api" || url.pathname === "/api/index";
+  if (!isMail && !isRoot) return send(res, 404, { error: "not_found", see: "/" });
+  if (isRoot && !url.searchParams.has("domain")) return send(res, 200, ABOUT);
+
+  const domain = (url.searchParams.get("domain") ?? url.searchParams.get("name") ?? "").trim();
+  const type = (url.searchParams.get("record_type") ?? url.searchParams.get("type") ?? "TXT").trim();
+  const selector = url.searchParams.get("dkim_selector") ?? url.searchParams.get("selector") ?? undefined;
+  if (!domain || domain.length > 260 || type.length > 12) {
+    return send(res, 400, { error: "domain_required", message: "Pass domain and record_type, e.g. /mail?domain=example.com&record_type=TXT" });
+  }
+  try {
+    const report = await audit(domain, type, selector);
+    console.log(JSON.stringify({ domain: report.domain, type: report.record_type, rcode: report.rcode, protection: report.spoofing_protection }));
+    send(res, 200, report);
+  } catch (error) {
+    if (error instanceof LookupError) return send(res, error.status, { error: error.code, message: error.message, domain, record_type: type });
+    console.error(error);
+    send(res, 500, { error: "internal_error" });
+  }
+}

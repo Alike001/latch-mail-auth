@@ -1,0 +1,98 @@
+version: "1"
+kind: miner
+slug: latch-mail-auth
+protocol: generic
+name: Latch Mail Authentication Audit
+description: >-
+  Does this domain protect its email against spoofing? Reads SPF, DMARC, MX (and
+  null MX), MTA-STS, TLS-RPT and, given a selector, DKIM straight from the zones'
+  own authoritative nameservers. Counts SPF DNS lookups through every include and
+  redirect against the RFC 7208 limit of 10, flags +all/?all, duplicate records
+  and missing includes, parses the DMARC policy (p, sp, pct, rua), and returns a
+  spoofing_protection verdict (enforced, partial, monitoring_only, none) with
+  plain-language findings. lookup_ok reports whether the requested DNS lookup
+  returned NOERROR.
+base_url: https://latch-mail-auth.vercel.app
+
+rate_limit_per_sec: 5
+cache_ttl_sec: 300
+circuit_threshold: 3
+circuit_cooldown_seconds: 15
+
+endpoints:
+  - path: /mail
+    external_path: /mail
+    method: GET
+    description: >-
+      Mail authentication audit for a domain: does it publish valid SPF, DKIM and
+      DMARC, and did the requested DNS lookup succeed? Example: domain=example.com,
+      record_type=TXT (or MX, DMARC, SPF, DKIM with dkim_selector).
+    intents:
+      - EMAIL_SECURITY_GENERAL
+    params:
+      query:
+        required:
+          - name: domain
+            type: string
+            intents: ["*"]
+            description: >-
+              Email domain, e.g. example.com. An email address is reduced to its
+              domain.
+          - name: record_type
+            type: string
+            intents: ["*"]
+            description: >-
+              DNS record type to look up: TXT, MX, A, AAAA, CNAME, NS, SOA, CAA, or
+              the mail names SPF, DMARC, DKIM, MTA-STS, TLS-RPT.
+        optional:
+          - name: dkim_selector
+            type: string
+            intents: ["*"]
+            description: >-
+              DKIM selector (e.g. google, selector1) to check the key at
+              <selector>._domainkey.<domain>.
+
+input_schema:
+  type: object
+  required: [domain, record_type]
+  additionalProperties: false
+  properties:
+    domain: { type: string }
+    record_type: { type: string }
+    dkim_selector: { type: string }
+
+output_schema:
+  type: object
+  required: [domain, record_type, lookup_ok, rcode, spoofing_protection, checked_at]
+  properties:
+    domain: { type: string }
+    record_type: { type: string }
+    queried: { type: object }
+    lookup_ok: { type: boolean }
+    rcode: { type: string }
+    has_record: { type: boolean }
+    records: { type: array }
+    authoritative: { type: boolean }
+    spoofing_protection: { type: string, enum: [enforced, partial, monitoring_only, none] }
+    spf: { type: [object, "null"] }
+    dmarc: { type: object }
+    mx: { type: object }
+    mta_sts: { type: [string, "null"] }
+    tls_rpt: { type: [string, "null"] }
+    dkim: { type: [object, "null"] }
+    findings: { type: array }
+    checked_at: { type: string }
+    method: { type: string }
+
+intent_mapping:
+  EMAIL_SECURITY_GENERAL:
+    endpoint: /mail
+    input:
+      domain: { from: domain }
+      record_type: { from: record_type }
+    output:
+      lookup_ok: { path: lookup_ok }
+
+semantics:
+  supported_intents:
+    - EMAIL_SECURITY_GENERAL
