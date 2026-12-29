@@ -93,6 +93,8 @@ describe("compact answer", () => {
     } as unknown as Parameters<typeof compact>[0];
     const short = compact(full);
     expect(short).toMatchObject({ lookup_ok: false, rcode: "NXDOMAIN", spf: null, dmarc: null });
-    expect(short.answer).toBe("The SPF lookup for apple-id-verify.co failed: NXDOMAIN (the name does not exist). Mail authentication: no SPF; no DMARC; spoofing protection none.");
+    expect(short.answer).toBe(
+      "No: the DNS TXT lookup for apple-id-verify.co failed with NXDOMAIN (there is no such name). apple-id-verify.co does not exist in the DNS, so no real mail can come from it. Mail authentication: there is no SPF record; there is no DMARC record; spoofing protection is none.",
+    );
   });
 });
