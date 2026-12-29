@@ -67,14 +67,20 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
   const type = (url.searchParams.get("record_type") ?? url.searchParams.get("type") ?? "TXT").trim();
   const selector = url.searchParams.get("dkim_selector") ?? url.searchParams.get("selector") ?? undefined;
   if (!domain || domain.length > 260 || type.length > 12) {
+    console.log(JSON.stringify({ query: url.search, status: 400 }));
     return send(res, 400, { error: "domain_required", message: "Pass domain and record_type, e.g. /mail?domain=example.com&record_type=TXT" });
   }
   try {
     const report = await audit(domain, type, selector);
-    console.log(JSON.stringify({ domain: report.domain, type: report.record_type, rcode: report.rcode, protection: report.spoofing_protection }));
-    send(res, 200, url.searchParams.get("detail") === "full" ? report : compact(report));
+    const body = url.searchParams.get("detail") === "full" ? report : compact(report);
+    // The question as received and the answer sent, so a validation run can be checked afterwards.
+    console.log(JSON.stringify({ query: url.search, ua: req.headers["user-agent"] ?? null, answer: body }));
+    send(res, 200, body);
   } catch (error) {
-    if (error instanceof LookupError) return send(res, error.status, { error: error.code, message: error.message, domain, record_type: type });
+    if (error instanceof LookupError) {
+      console.log(JSON.stringify({ query: url.search, status: error.status, error: error.code }));
+      return send(res, error.status, { error: error.code, message: error.message, domain, record_type: type });
+    }
     console.error(error);
     send(res, 500, { error: "internal_error" });
   }
