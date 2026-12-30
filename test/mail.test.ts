@@ -94,7 +94,7 @@ describe("compact answer", () => {
     const short = compact(full);
     expect(short).toMatchObject({ lookup_ok: false, rcode: "NXDOMAIN", spf: null, dmarc: null });
     expect(short.answer).toBe(
-      "No: the DNS TXT lookup for apple-id-verify.co failed with NXDOMAIN: the name does not exist, so apple-id-verify.co has no SPF or DMARC record and no real mail can come from it.",
+      "No: the DNS SPF lookup for apple-id-verify.co (TXT at apple-id-verify.co) failed with DNS status 3 (NXDOMAIN): the name does not exist, so apple-id-verify.co has no SPF or DMARC record and no real mail can come from it.",
     );
   });
 
@@ -112,7 +112,7 @@ describe("compact answer", () => {
     expect(short.records).toEqual([spf]);
     expect(short.record_count).toBe(3);
     expect(short.answer).toBe(
-      `Yes: the DNS TXT lookup for fidelity.com succeeded (NOERROR) and returned 3 records. Its SPF record: ${spf}. fidelity.com is protected against spoofing of its sender address: DMARC p=reject, SPF ends -all (5 of 10 DNS lookups).`,
+      `Yes: the DNS SPF lookup for fidelity.com (TXT at fidelity.com) succeeded with DNS status 0 (NOERROR) and returned 3 records. Its SPF record: ${spf}. fidelity.com is protected against spoofing of its sender address: DMARC p=reject, SPF ends -all (5 of 10 DNS lookups).`,
     );
     expect(short.answer).not.toContain("MS=ms52443120");
   });

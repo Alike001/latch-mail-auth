@@ -20,7 +20,10 @@ export const ABOUT = {
 export function compact(report: Awaited<ReturnType<typeof audit>>) {
   const { spf, dmarc } = report;
   const type = report.record_type.toUpperCase();
-  const q = `the DNS ${report.queried.type} lookup for ${report.queried.name}`;
+  // Name the lookup in the question's own terms (DNS {type} lookup for {name}), then where it was actually asked.
+  const asked = `${type} lookup for ${report.domain}`;
+  const where = report.queried.type !== type || report.queried.name !== report.domain ? ` (TXT at ${report.queried.name})` : "";
+  const q = `the DNS ${asked}${where}`;
   const all = report.records.map((r) => r.data);
   // For an SPF question only the v=spf1 record is relevant; the other TXT records are site-verification tokens.
   const isSpf = (v: string) => /^v=spf1(\s|$)/i.test(v);
@@ -36,11 +39,11 @@ export function compact(report: Awaited<ReturnType<typeof audit>>) {
   }
   const lookup = report.lookup_ok
     ? all.length
-      ? `Yes: ${q} succeeded (NOERROR) and returned ${count}.${detail}`
-      : `Yes: ${q} succeeded (NOERROR), but the name has no ${report.queried.type} records.`
+      ? `Yes: ${q} succeeded with DNS status 0 (NOERROR) and returned ${count}.${detail}`
+      : `Yes: ${q} succeeded with DNS status 0 (NOERROR), but the name has no ${report.queried.type} records.`
     : report.rcode === "NXDOMAIN"
-      ? `No: ${q} failed with NXDOMAIN: the name does not exist, so ${report.domain} has no SPF or DMARC record and no real mail can come from it.`
-      : `No: ${q} failed with ${report.rcode}.`;
+      ? `No: ${q} failed with DNS status 3 (NXDOMAIN): the name does not exist, so ${report.domain} has no SPF or DMARC record and no real mail can come from it.`
+      : `No: ${q} failed with DNS status ${report.rcode}.`;
   const spfText = spf ? `SPF ${spf.error ? "is invalid" : `ends ${spf.all ?? "without an all rule"}`} (${spf.dns_lookups} of 10 DNS lookups)` : "there is no SPF record";
   const verdict =
     report.spoofing_protection === "enforced"
