@@ -112,7 +112,7 @@ describe("compact answer", () => {
     expect(short.records).toEqual([spf]);
     expect(short.record_count).toBe(3);
     expect(short.answer).toBe(
-      `Yes: the DNS SPF lookup for fidelity.com (TXT at fidelity.com) succeeded with DNS status 0 (NOERROR) and returned 3 records. Its SPF record: ${spf}. fidelity.com is protected against spoofing of its sender address: DMARC p=reject, SPF ends -all (5 of 10 DNS lookups).`,
+      `Yes: the DNS SPF lookup for fidelity.com (TXT at fidelity.com) succeeded with DNS status 0 (NOERROR) and returned 3 records. Its SPF record: ${spf}.`,
     );
     expect(short.answer).not.toContain("MS=ms52443120");
   });

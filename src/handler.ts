@@ -58,7 +58,9 @@ export function compact(report: Awaited<ReturnType<typeof audit>>) {
     rcode: report.rcode,
     record_count: all.length,
     records,
-    answer: report.lookup_ok || report.rcode !== "NXDOMAIN" ? `${lookup} ${verdict}` : lookup,
+    // The answer states the lookup asked about; the spoofing verdict is in spoofing_protection and findings.
+    answer: lookup,
+    verdict,
     spf: spf ? { record: spf.record, valid: !spf.error, all: spf.all, dns_lookups: spf.dns_lookups } : null,
     dmarc: dmarc.record ? { record: dmarc.record, policy: dmarc.policy, pct: dmarc.pct } : null,
     dkim: report.dkim,
