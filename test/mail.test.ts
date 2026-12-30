@@ -94,7 +94,26 @@ describe("compact answer", () => {
     const short = compact(full);
     expect(short).toMatchObject({ lookup_ok: false, rcode: "NXDOMAIN", spf: null, dmarc: null });
     expect(short.answer).toBe(
-      "No: the DNS TXT lookup for apple-id-verify.co failed with NXDOMAIN (there is no such name). apple-id-verify.co does not exist in the DNS, so no real mail can come from it. Mail authentication: there is no SPF record; there is no DMARC record; spoofing protection is none.",
+      "No: the DNS TXT lookup for apple-id-verify.co failed with NXDOMAIN: the name does not exist, so apple-id-verify.co has no SPF or DMARC record and no real mail can come from it.",
     );
+  });
+
+  it("gives the SPF record, not every TXT record, for an SPF question", async () => {
+    const { compact } = await import("../src/handler.js");
+    const spf = "v=spf1 include:_fidelitynets.fmr.com include:_fidelitypartners-a.fidelity.com -all";
+    const full = {
+      domain: "fidelity.com", record_type: "SPF", queried: { name: "fidelity.com", type: "TXT" }, lookup_ok: true, rcode: "NOERROR",
+      records: [{ data: "MS=ms52443120" }, { data: spf }, { data: "google-site-verification=abc" }],
+      spf: { record: spf, error: null, all: "-all", dns_lookups: 5 },
+      dmarc: { record: "v=DMARC1; p=reject; rua=mailto:d@fmr.com", policy: "reject", pct: 100 }, dkim: null, spoofing_protection: "enforced",
+      findings: [], checked_at: "2026-12-30T16:16:38Z",
+    } as unknown as Parameters<typeof compact>[0];
+    const short = compact(full);
+    expect(short.records).toEqual([spf]);
+    expect(short.record_count).toBe(3);
+    expect(short.answer).toBe(
+      `Yes: the DNS TXT lookup for fidelity.com succeeded (NOERROR) and returned 3 records. Its SPF record: ${spf}. fidelity.com is protected against spoofing of its sender address: DMARC p=reject, SPF ends -all (5 of 10 DNS lookups).`,
+    );
+    expect(short.answer).not.toContain("MS=ms52443120");
   });
 });

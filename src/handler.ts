@@ -19,24 +19,43 @@ export const ABOUT = {
 /** The answer a buyer reads: the lookup result, the mail-auth verdict and one sentence. ?detail=full has everything. */
 export function compact(report: Awaited<ReturnType<typeof audit>>) {
   const { spf, dmarc } = report;
+  const type = report.record_type.toUpperCase();
   const q = `the DNS ${report.queried.type} lookup for ${report.queried.name}`;
-  const values = report.records.map((r) => (r.data === "0 ." ? "0 . (null MX: the domain accepts no mail)" : r.data));
+  const all = report.records.map((r) => r.data);
+  // For an SPF question only the v=spf1 record is relevant; the other TXT records are site-verification tokens.
+  const isSpf = (v: string) => /^v=spf1(\s|$)/i.test(v);
+  const records = type === "SPF" ? all.filter(isSpf) : all;
+  const count = `${all.length} record${all.length === 1 ? "" : "s"}`;
+  // DMARC without its report addresses: the policy is what matters to a reader.
+  const dmarcShort = dmarc.record ? dmarc.record.split(";").map((t) => t.trim()).filter((t) => t && !/^(rua|ruf)=/i.test(t)).join("; ") : null;
+  let detail = "";
+  if (report.lookup_ok && all.length) {
+    if (type === "SPF" || type === "TXT") detail = spf ? ` Its SPF record: ${spf.record}.` : " None of them is an SPF record.";
+    else if (type === "DMARC") detail = dmarcShort ? ` DMARC record: ${dmarcShort}.` : "";
+    else detail = ` ${all.slice(0, 3).map((v) => (v === "0 ." ? "0 . (null MX: the domain accepts no mail)" : v)).join("; ")}${all.length > 3 ? "; …" : ""}.`;
+  }
   const lookup = report.lookup_ok
-    ? values.length
-      ? `Yes: ${q} succeeded (NOERROR) with ${values.length} record${values.length === 1 ? "" : "s"}: ${values.slice(0, 3).join("; ")}${values.length > 3 ? "; …" : ""}.`
+    ? all.length
+      ? `Yes: ${q} succeeded (NOERROR) and returned ${count}.${detail}`
       : `Yes: ${q} succeeded (NOERROR), but the name has no ${report.queried.type} records.`
     : report.rcode === "NXDOMAIN"
-      ? `No: ${q} failed with NXDOMAIN (there is no such name). ${report.domain} does not exist in the DNS, so no real mail can come from it.`
+      ? `No: ${q} failed with NXDOMAIN: the name does not exist, so ${report.domain} has no SPF or DMARC record and no real mail can come from it.`
       : `No: ${q} failed with ${report.rcode}.`;
-  const spfText = spf ? `SPF is ${spf.error ? "invalid" : "valid"} (${spf.all ?? "no all"}, ${spf.dns_lookups} of 10 DNS lookups)` : "there is no SPF record";
-  const dmarcText = dmarc.policy ? `DMARC policy is p=${dmarc.policy}` : "there is no DMARC record";
+  const spfText = spf ? `SPF ${spf.error ? "is invalid" : `ends ${spf.all ?? "without an all rule"}`} (${spf.dns_lookups} of 10 DNS lookups)` : "there is no SPF record";
+  const verdict =
+    report.spoofing_protection === "enforced"
+      ? `${report.domain} is protected against spoofing of its sender address: DMARC p=${dmarc.policy}, ${spfText}.`
+      : report.spoofing_protection === "monitoring_only"
+        ? `${report.domain} only monitors spoofing: DMARC p=none lets forged mail through; ${spfText}.`
+        : `${report.domain} is not protected against spoofing: ${dmarc.policy ? `DMARC p=${dmarc.policy}` : "there is no DMARC record"}; ${spfText}.`;
   return {
     domain: report.domain,
     record_type: report.record_type,
     lookup_ok: report.lookup_ok,
     rcode: report.rcode,
-    records: report.records.map((r) => r.data),
-    answer: `${lookup} Mail authentication: ${spfText}; ${dmarcText}; spoofing protection is ${report.spoofing_protection.replace("_", " ")}.`,
+    record_count: all.length,
+    records,
+    answer: report.lookup_ok || report.rcode !== "NXDOMAIN" ? `${lookup} ${verdict}` : lookup,
     spf: spf ? { record: spf.record, valid: !spf.error, all: spf.all, dns_lookups: spf.dns_lookups } : null,
     dmarc: dmarc.record ? { record: dmarc.record, policy: dmarc.policy, pct: dmarc.pct } : null,
     dkim: report.dkim,

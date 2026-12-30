@@ -69,7 +69,8 @@ output_schema:
     record_type: { type: string }
     lookup_ok: { type: boolean, description: "True when the authoritative answer to the requested lookup is NOERROR" }
     rcode: { type: string }
-    records: { type: array, items: { type: string } }
+    record_count: { type: integer, description: "How many records the lookup returned" }
+    records: { type: array, items: { type: string }, description: "The records returned; for an SPF question only the v=spf1 record" }
     answer: { type: string, description: "The lookup result and the domain's mail-authentication verdict in plain words" }
     spf: { type: [object, "null"] }
     dmarc: { type: [object, "null"] }
