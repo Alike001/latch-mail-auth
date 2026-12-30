@@ -32,7 +32,7 @@ export function compact(report: Awaited<ReturnType<typeof audit>>) {
   if (report.lookup_ok && all.length) {
     if (type === "SPF" || type === "TXT") detail = spf ? ` Its SPF record: ${spf.record}.` : " None of them is an SPF record.";
     else if (type === "DMARC") detail = dmarcShort ? ` DMARC record: ${dmarcShort}.` : "";
-    else detail = ` ${all.slice(0, 3).map((v) => (v === "0 ." ? "0 . (null MX: the domain accepts no mail)" : v)).join("; ")}${all.length > 3 ? "; …" : ""}.`;
+    else detail = ` ${all.slice(0, 3).map((v) => (v === "0 ." ? "0 . (null MX: the domain accepts no mail)" : v)).join("; ")}${all.length > 3 ? `, and ${all.length - 3} more` : ""}.`;
   }
   const lookup = report.lookup_ok
     ? all.length
