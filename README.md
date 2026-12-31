@@ -73,6 +73,15 @@ npm test          # SPF counting, DMARC parsing, verdicts, DNS wire format
 npm run serve     # local server on :3000
 ```
 
+## On Telegraph
+
+- **Miner 7725** on the Telegraph network (Ethereum Sepolia testnet), floor price $0.01 test USDC.
+- Live endpoint: [https://latch-mail-auth.vercel.app/mail](https://latch-mail-auth.vercel.app/mail), hosted on Vercel.
+- Validation by Telegraph's own validator:
+  - `EMAIL_SECURITY_GENERAL`: **Not approved**, answered 5 of 5; 2 of 5 graded answers scored at least halfway from the known-bad to the known-good answer; needs 3 (2026-12-30 18:49 UTC). Four attempts on 30 Dec, 2 of 5 each time; every DNS lookup matched Google DNS, and only the wording of the answers changed. Kept on record, not hidden.
+  Check it yourself: `curl https://devnode.telegraphprotocol.com/api/miners/7725/validation`
+- Part of [Latch](https://github.com/Alike001/latch), Telegraph Season II Part 2. The demo video and every Miner's results are in [`docs/PART2_SUBMISSION.md`](https://github.com/Alike001/latch/blob/main/docs/PART2_SUBMISSION.md).
+
 ## Licence
 
 MIT.
